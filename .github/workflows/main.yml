@@ -24,10 +24,9 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "24"
 
       - name: Install and Build
-        working-directory: ./receipt-printer
         run: |
           npm ci || npm install
           npm run build
@@ -35,7 +34,7 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: ./receipt-printer/dist
+          path: ./dist
 
   deploy:
     environment:
