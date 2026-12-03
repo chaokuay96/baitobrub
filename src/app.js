@@ -5,12 +5,12 @@ const esc=t=>s(t).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 const BUILD='__BUILD__',XLSX_SRC='__XLSX_SRC__';let _xl;
 function loadXLSX(){if(window.XLSX)return Promise.resolve();return _xl||(_xl=new Promise((ok,no)=>{const e=document.createElement('script');e.src=XLSX_SRC.startsWith('__')?'vendor/xlsx.mini.min.js':XLSX_SRC;e.onload=ok;e.onerror=()=>{_xl=null;no(new Error('load'))};document.head.appendChild(e)}))}
 function load(f){loadXLSX().then(()=>loadFile(f)).catch(()=>toast('โหลดตัวอ่านไฟล์ Excel ไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่'))}
+function ingest(rows){D=rows.map(r=>({raw:r,no:s(r['เลขประเมิน']),it:s(r['รายการ']),name:s(r['ชื่อ']),h:s(r['บ้านเลขที่']),m:s(r['หมู่']),t:s(r['ตำบล/แขวง']),a:s(r['อำเภอ/เขต']),p:s(r['จังหวัด']),z:s(r['ไปรษณีย์']).replace(/\.0$/,'')})).filter(r=>r.name||r.h||r.z);
+ D.forEach(r=>{r.err=[];if(!r.name)r.err.push('ไม่มีชื่อ');if(!/^\d{5}$/.test(r.z))r.err.push('รหัสไปรษณีย์ไม่ครบ 5 หลัก');if(!r.p)r.err.push('ไม่มีจังหวัด')});PG.page=1;SEL=new Set();render()}
 function loadFile(f){const r=new FileReader();r.onload=e=>{try{
  const wb=XLSX.read(e.target.result,{type:'array'});const ws=wb.Sheets[wb.SheetNames[0]];
- const rows=XLSX.utils.sheet_to_json(ws,{defval:''});
- D=rows.map(r=>({raw:r,no:s(r['เลขประเมิน']),it:s(r['รายการ']),name:s(r['ชื่อ']),h:s(r['บ้านเลขที่']),m:s(r['หมู่']),t:s(r['ตำบล/แขวง']),a:s(r['อำเภอ/เขต']),p:s(r['จังหวัด']),z:s(r['ไปรษณีย์']).replace(/\.0$/,'')})).filter(r=>r.name||r.h||r.z);
- D.forEach(r=>{r.err=[];if(!r.name)r.err.push('ไม่มีชื่อ');if(!/^\d{5}$/.test(r.z))r.err.push('รหัสไปรษณีย์ไม่ครบ 5 หลัก');if(!r.p)r.err.push('ไม่มีจังหวัด')});
- $('fn').textContent=f.name;PG.page=1;SEL=new Set();render();toast('นำเข้า '+D.length.toLocaleString()+' รายการ')}catch(x){toast('อ่านไฟล์ไม่สำเร็จ: '+x.message)}};r.readAsArrayBuffer(f)}
+ ingest(XLSX.utils.sheet_to_json(ws,{defval:''}));$('fn').textContent=f.name;toast('นำเข้า '+D.length.toLocaleString()+' รายการ')}catch(x){toast('อ่านไฟล์ไม่สำเร็จ: '+x.message)}};r.readAsArrayBuffer(f)}
+try{window.indexedDB&&indexedDB.deleteDatabase('ocs')}catch(e){}/* ลบข้อมูลที่เคยจำไว้ในเวอร์ชันทดลอง (ถ้ามี) */
 $('drop').onclick=()=>$('file').click();$('file').onchange=e=>e.target.files[0]&&load(e.target.files[0]);
 $('drop').ondragover=e=>{e.preventDefault();$('drop').classList.add('on')};$('drop').ondragleave=()=>$('drop').classList.remove('on');
 $('drop').ondrop=e=>{e.preventDefault();$('drop').classList.remove('on');e.dataTransfer.files[0]&&load(e.dataTransfer.files[0])};
@@ -104,23 +104,22 @@ function dEF(){let s='';
  s+=tx(55,86,21,'รหัสไปรษณีย์',4,'class="b"')+boxes([80.8,90.9,101,111,121.2],8.7,80.7,9.1);
  return s}
 function dEB(){let s='';
- s+=rc(2.6,2.2,109,50.5)+rc(3,55.7,109,50.6)+rc(115.2,2,30.5,31.5)+rc(115.5,38.5,30.5,31)+rc(116,74,30,31.4);
- s+=tx(4.5,10.8,10,'ชื่อผู้รับ',3.4)+dl(15,109,10);
- s+=tx(4.5,17.6,35,'บริษัท/ห้างร้าน/หมู่บ้าน',3.4)+dl(39.5,109,16.8);
- s+=tx(4.5,24.3,14.5,'บ้านเลขที่',3.4)+dl(19.5,41,23.6)+tx(41.5,24.3,5,'หมู่',3.4)+dl(47,56,23.6)+tx(57.5,24.3,13.5,'ถนน/ซอย',3.4)+dl(71,109,23.6);
- s+=tx(4.5,31,17.5,'ตำบล/แขวง',3.4)+dl(22,56,30.3)+tx(58,31,16.5,'อำเภอ/เขต',3.4)+dl(74.5,109,30.3);
- s+=tx(4.5,37.8,10.5,'จังหวัด',3.4)+dl(15,56,37)+tx(58,37.8,14.5,'รหัสไปรษณีย์',3.4)+boxes([78.4,84.2,90,96,102.2],4.8,30.5,6.6);
- s+=tx(4.5,44.8,40,'ฝากส่ง ณ ที่ทำการไปรษณีย์',3.4)+dl(44.5,87,43.8);
- s+=tx(4.5,51.2,6.5,'วันที่',3.4)+dl(11,20,50.3)+tx(21,51.2,8.5,'เดือน',3.4)+dl(29.5,59.5,50.3)+tx(60.5,51.2,7,'พ.ศ.',3.4)+dl(68,87,50.3);
- s+=tx(5.5,63.3,22.5,'คำตอบรับของผู้รับ',4,'class="b"')+tx(30,62.8,66,'ได้รับสิ่งของตามที่แจ้งไว้ข้างต้นเรียบร้อยแล้ว',3.4);
- s+=tx(5.5,72.3,11.5,'เมื่อวันที่',3.4)+dl(17,30,71.5)+tx(31.5,72.3,8.5,'เดือน',3.4)+dl(40,64,71.5)+tx(65,72.3,7,'พ.ศ.',3.4)+dl(72,84,71.5)+tx(86,72.3,6,'เวลา',3.4)+dl(92,107.5,71.5)+tx(108.2,72.3,2.5,'น.',3.4);
- s+=tx(5.5,79.8,32.5,'ลงชื่อผู้รับหรือผู้รับแทน',3.4)+dl(38,109.5,79);
- s+=tx(18,87.2,27.5,'เขียนชื่อตัวบรรจง (',3.4)+dl(45.5,108,86.5)+tx(109.5,87.2,1.6,')',3.4);
- s+=tx(5.5,94.6,34.5,'เกี่ยวพันกับผู้รับโดยเป็น',3.4)+dl(40,86,93.9)+rc(95,88.7,5,5)+tx(101.5,94.6,8,'รับเอง',3.4);
- s+=tx(5.5,101.6,30.5,'ลงชื่อเจ้าหน้าที่นำจ่าย',3.4)+dl(36,83.5,100.9)+tx(85.5,101.6,13.5,'ด้านจ่ายที่',3.4)+dl(99,109.5,100.9);
- s+=tc(130.4,27.3,13,'ตราประจำวัน',2.9)+tc(130.4,31.6,15,'ที่ทำการรับฝาก',2.9);
- s+=tc(130.7,44.5,27,'ช่องนี้สำหรับเจ้าหน้าที่',3)+tc(130.7,49.8,19.5,'หมายเลข EMS',3)+tc(130.7,54.8,19,'ตามกล่อง / ซอง',3)+ln(117,65.5,145,65.5,'style="stroke-width:.3"');
- s+=tc(131,98,13,'ตราประจำวัน',2.9)+tc(131,102,20,'ที่ทำการส่งคืนผู้ฝาก',2.9);
+ s+=rc(2.6,2.2,102.8,48.7)+rc(2.6,54.8,102.8,47.6)+rc(108.4,2.2,37.6,31.6)+rc(108.4,36.4,37.6,31.5)+rc(108.4,70.3,37.6,32.1);
+ s+=tx(4.5,8.7,42.1,'ชื่อและที่อยู่ของผู้รับ/Addressee',5,'class="b"')+ln(4.5,9.4,46.6,9.4);
+ s+=tx(4.5,13.7,10.6,'ชื่อ/Name',3.7)+dl(15.1,100.5,13.4);
+ s+=tx(4.5,19.5,17,'ที่อยู่/Addressee',3.7)+dl(21.5,100.2,19.3)+dl(4.5,100.2,24.7);
+ s+=dl(4.5,49.5,30.6)+tx(50,31.4,25.3,'รหัสไปรษณีย์/Postcode',3.7)+boxes([77.6,82.3,87,91.7,96.4],4.4,26.1,6.4);
+ s+=tx(4.5,36.3,45.7,'ฝากส่ง ณ ที่ทำการไปรษณีย์/At Post office',3.7)+dl(4.5,65.4,41);
+ s+=tx(4.5,47.3,10.6,'วันที่/Day',3.7)+dl(15.1,28.5,46.9)+tx(28.8,47.3,13.5,'เดือน/Month',3.7)+dl(42.3,70.4,46.9)+tx(70.7,47.3,11.1,'พ.ศ./Year',3.7)+dl(81.8,100.5,46.9);
+ s+=tx(4.5,60.9,52.1,'คำตอบรับของผู้รับ/ADVICE of receipt',5,'class="b"')+ln(4.5,61.6,56.6,61.6)+tx(58.1,60.6,46.9,'ได้รับสิ่งของตามที่แจ้งไว้ข้างต้นเรียบร้อยแล้ว',3.7)+tc(82,64,15.5,'Received EMS',3.4,'class="b"');
+ s+=tx(4.5,68.7,13.5,'เมื่อวันที่/On',3.7)+dl(18,26.3,68.2)+tx(26.6,68.7,13.9,'เดือน/Month',3.7)+dl(40.5,55,68.2)+tx(55.3,68.7,11.2,'พ.ศ./Year',3.7)+dl(66.5,75.7,68.2)+tx(76,68.7,11.8,'เวลา/Time',3.7)+dl(87.8,99.3,68.2)+tx(99.6,68.7,2.8,'น.',3.7);
+ s+=tx(4.5,74.8,27.1,'ลงชื่อผู้รับหรือผู้รับแทน/',3.7)+tx(4.5,80.5,45.3,'Signature of addressee/Authorized person',3.7)+dl(49.8,102.3,79.9);
+ s+=tx(4.5,86.3,35.6,'เขียนชื่อตัวบรรจง/Person name (',3.7)+dl(40.1,100.9,85.6)+tx(101.2,86.3,1.6,')',3.7);
+ s+=tx(4.5,91.3,52.5,'เกี่ยวพันกับผู้รับโดยเป็น/Relation with addressee',3.7)+dl(57,102.3,90.8);
+ s+=tx(4.5,97.4,49.1,'ลงชื่อเจ้าหน้าที่ผู้นำจ่าย/Signature of postman',3.7)+dl(53.6,102.3,96.8);
+ s+=tx(110,6.2,1.9,'1.',3.7)+tc(127.4,27.5,15.2,'ตราประจำวัน',3.7)+tc(127.4,32.2,16.8,'ที่ทำการรับฝาก',3.7);
+ s+=tx(111.8,43,30.9,'ช่องนี้สำหรับเจ้าหน้าที่',4.4,'class="b"')+ln(111.8,43.7,142.7,43.7)+tc(127.4,49.6,17.7,'หมายเลข EMS',3.7)+tc(127.4,55,17,'ตามกล่อง/ซอง',3.7)+dl(110.4,143.8,65.3);
+ s+=tc(127.4,95,15.2,'ตราประจำวัน',3.7)+tc(127.4,100.2,24.3,'ที่ทำการที่ส่งคืนผู้ฝาก',3.7);
  return s}
 function front(r){r=r||D[0]||SMP;const c=cfg();OX=+$('fx').value||0;OY=+$('fy').value||0;CK='f';KC=0;const E=em();
  let h='<div class="sheet fr'+(E?' em':'')+'">'+wrapSvg('f',E?dEF():dYF());
@@ -129,7 +128,7 @@ function front(r){r=r||D[0]||SMP;const c=cfg();OX=+$('fx').value||0;OY=+$('fy').
  return h+cusH('f',r)+'</div>'}
 function back(r){r=r||D[0]||SMP;const c=cfg();CK='b';KC=0;OX=+$('bx').value||0;OY=+$('by').value||0;const E=em();
  let h='<div class="sheet'+(E?' em':'')+'">'+wrapSvg('b',E?dEB():dYB());
- if(E)h+=P(17.8,3.2,esc(r.name),'t','','n')+P(22.3,16.8,esc(r.h),'t','','h')+P(49.7,16.8,esc(r.m),'t','','m')+P(24.8,23.5,esc(r.t),'t','','t')+P(77.3,23.5,esc(r.a),'t','','a')+P(17.8,30.2,esc(r.p),'t','','p')+Z(80.35,29.3,r.z,'be')+P(47.3,37,esc(c.po),'t','','po')+P(13.75,43.5,esc(c.d),'t','','dd')+P(32.3,43.5,esc(c.m),'t','','mm')+P(70.75,43.5,esc(c.y),'t','','yy');
+ if(E)h+=P(17.9,6.8,esc(r.name),'t','','n')+P(6.45,13.7,`${esc(addrB(r))}`,'t','width:95.7mm;white-space:normal;text-indent:17.8mm;line-height:5.4mm','a')+Z(79.55,24.9,r.z,'be')+P(7.3,34.4,esc(c.po),'t','','po')+P(18,40.3,esc(c.d),'t','','dd')+P(45.3,40.3,esc(c.m),'t','','mm')+P(84.8,40.3,esc(c.y),'t','','yy');
  else h+=P(21,10.3,esc(r.name),'t')+P(7,17.05,`${esc(addrB(r))}`,'t','width:95mm;white-space:normal;text-indent:17mm;line-height:5.6mm')+P(64,36.3,esc(c.po),'t')+P(32,42.1,`${esc(c.d)} ${esc(c.m)} ${esc(c.y)}`,'t')+Z(75.05,28.9,r.z,'b2');
  return h+cusH('b',r)+'</div>'}
 const sheets=(r,s)=>(s||side())=='f'?front(r):back(r);
@@ -200,11 +199,14 @@ document.addEventListener('keyup',e=>{if(KEYS[e.key]){const v=vk(e.key);if(v)v.c
 document.querySelectorAll('.vk').forEach(b=>{let tm,iv;const stop=()=>{clearTimeout(tm);clearInterval(iv);b.classList.remove('on')};b.addEventListener('pointerdown',e=>{e.preventDefault();if(!SELK){toast('คลิกที่ข้อความบนการ์ดก่อน');return}b.classList.add('on');move(b.dataset.k,e.shiftKey?5:1);tm=setTimeout(()=>{iv=setInterval(()=>move(b.dataset.k,1),90)},380)});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,stop))});
 document.querySelectorAll('.sb').forEach(b=>b.onclick=()=>{STEP=+b.dataset.st;document.querySelectorAll('.sb').forEach(x=>x.classList.toggle('act',x===b))});
 $('prst').onclick=()=>{if(!SELK)return;const o=POS[SELK];if(o){o.dx=0;o.dy=0}const el=$('bsc').querySelector('[data-k="'+SELK+'"]');if(el){el.style.left=el.dataset.bl+'mm';el.style.top=el.dataset.bt+'mm'}poff();lv();sch()};
+const FR='fonts/thsarabun-400.woff2',FB='fonts/thsarabun-700.woff2',fu=u=>u.startsWith('data:')?u:new URL(u,location.href).href;
+const FONTFACE=()=>'@font-face{font-family:"TH SarabunPSK";font-weight:400;src:local("TH SarabunPSK"),local("THSarabunPSK"),local("TH Sarabun PSK"),local("TH Sarabun PSK Regular"),local("THSarabunPSK-Regular"),url('+fu(FR)+') format("woff2")}@font-face{font-family:"TH SarabunPSK";font-weight:700;src:local("TH SarabunPSK Bold"),local("THSarabunPSK-Bold"),local("TH Sarabun PSK Bold"),local("THSarabunPSK Bold"),url('+fu(FB)+') format("woff2")}';
 function pr(list,s){s=s||side();if(!list.length)return toast('ยังไม่ได้เลือกรายการ');
- const css='@page{size:'+(s=='f'?'152.4mm 101.6mm':'148mm 105mm')+';margin:0}html,body{margin:0;padding:0}.sheet{width:'+(s=='f'?'152.4mm':'148mm')+';height:'+(s=='f'?'101.2mm':'104.6mm')+';position:relative;overflow:clip;font-family:"TH SarabunPSK","TH Sarabun New","Sarabun",Tahoma,sans-serif;color:#000;line-height:1.1;page-break-after:always;break-after:page}.sheet:last-child{page-break-after:auto;break-after:auto}.sheet div{position:absolute;white-space:nowrap}.d{display:none!important}.t{font-size:14pt}.tf{font-size:16pt}.zip{display:flex;gap:1.2mm}.zip.b2{gap:1.6mm}.zip.fz{gap:2.68mm}.zip i{display:block;width:7mm;height:8mm;text-align:center;font:normal 16pt/8mm "TH SarabunPSK","Sarabun",Tahoma,sans-serif}.zip.b2 i{width:4.7mm;height:6.2mm;line-height:6.2mm;font-size:var(--fs,16pt)}.zip.fz i{width:6.7mm;height:10mm;line-height:10mm;font-size:var(--fs,36pt)}.zip.fe{gap:1.4mm}.zip.fe i{width:8.7mm;height:9.1mm;line-height:9.1mm;font-size:var(--fs,30pt)}.zip.be{gap:1.15mm}.zip.be i{width:4.8mm;height:6.6mm;line-height:6.6mm;font-size:var(--fs,16pt)}';
+ const css=FONTFACE()+'@page{size:'+(s=='f'?'152.4mm 101.6mm':'148mm 105mm')+';margin:0}html,body{margin:0;padding:0}.sheet{width:'+(s=='f'?'152.4mm':'148mm')+';height:'+(s=='f'?'101.2mm':'104.6mm')+';position:relative;overflow:clip;font-family:"TH SarabunPSK","TH Sarabun New","Sarabun",Tahoma,sans-serif;color:#000;line-height:1.1;page-break-after:always;break-after:page}.sheet:last-child{page-break-after:auto;break-after:auto}.sheet div{position:absolute;white-space:nowrap}.d{display:none!important}.t{font-size:14pt}.tf{font-size:16pt}.zip{display:flex;gap:1.2mm}.zip.b2{gap:1.6mm}.zip.fz{gap:2.68mm}.zip i{display:block;width:7mm;height:8mm;text-align:center;font:normal 16pt/8mm "TH SarabunPSK","Sarabun",Tahoma,sans-serif}.zip.b2 i{width:4.7mm;height:6.2mm;line-height:6.2mm;font-size:var(--fs,16pt)}.zip.fz i{width:6.7mm;height:10mm;line-height:10mm;font-size:var(--fs,36pt)}.zip.fe{gap:1.4mm}.zip.fe i{width:8.7mm;height:9.1mm;line-height:9.1mm;font-size:var(--fs,30pt)}.zip.be{gap:.3mm}.zip.be i{width:4.4mm;height:6.4mm;line-height:6.4mm;font-size:var(--fs,16pt)}';
  let f=$('prframe');if(f)f.remove();f=document.createElement('iframe');f.id='prframe';f.style.cssText='position:fixed;left:-9999px;width:152mm;height:105mm;border:0';document.body.appendChild(f);
  const d=f.contentDocument;d.open();d.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>ใบตอบรับ</title><style>'+css+'</style></head><body>'+list.map(r=>sheets(r,s)).join('')+'</body></html>');d.close();
- setTimeout(()=>{f.contentWindow.focus();f.contentWindow.print()},200)}
+ const go=()=>{f.contentWindow.focus();f.contentWindow.print()},fs=d.fonts,txt='กขคงจabc012 ()/-';
+ Promise.race([fs&&fs.load?Promise.all([fs.load('400 16pt "TH SarabunPSK"',txt),fs.load('700 16pt "TH SarabunPSK"',txt)]).then(()=>fs.ready):Promise.resolve(),new Promise(r=>setTimeout(r,3000))]).catch(()=>{}).then(()=>setTimeout(go,150))}
 $('pAll').onclick=()=>pr(D);$('pClr').onclick=()=>{SEL.clear();$('rg').value='';render()};
 $('pf').onclick=()=>pr([D[idx]],'f');$('pb').onclick=()=>pr([D[idx]],'b');
 
@@ -225,6 +227,7 @@ function restore(){try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(
 
 document.querySelectorAll('.cl').forEach(b=>b.onclick=()=>{const x=$(b.dataset.t),o=x.style.display=='none';x.style.display=o?'':'none';b.textContent=o?'▾ ย่อ':'▸ ขยาย'});
 restore();
+document.fonts&&document.fonts.ready.then(()=>{lv();if($('big').classList.contains('on'))bg()});
 
 document.addEventListener('click',e=>{const b=e.target.closest('[data-pv]');if(b)pv(+b.dataset.pv)});
 
@@ -232,3 +235,6 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-pv]');if(b
  async function chk(){if(shown||document.hidden)return;try{const r=await fetch('version.json?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=await r.json();if(v.build&&v.build!==BUILD){shown=true;const b=document.createElement('div');b.id='upd';b.innerHTML='มีเวอร์ชันใหม่ของโปรแกรม <button type="button">โหลดเวอร์ชันใหม่</button> <span>(ข้อมูลที่นำเข้าจะหายเมื่อโหลดใหม่ — พิมพ์งานที่ค้างให้เสร็จก่อนได้)</span>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b)}}catch(e){}}
  chk();document.addEventListener('visibilitychange',chk);setInterval(chk,10*60*1000)})();
 if('requestIdleCallback' in window&&/^https?:/.test(location.protocol))requestIdleCallback(()=>loadXLSX().catch(()=>{}),{timeout:4000});
+
+(function(){const hw=$('hw'),open=()=>{const q=$('tkimg');if(q&&!q.src&&q.dataset.src)q.src=q.dataset.src;hw.classList.add('on')},close=()=>hw.classList.remove('on');
+ $('hwbtn').onclick=open;$('hwx').onclick=close;hw.addEventListener('click',e=>{if(e.target.classList.contains('cfb'))close()});document.addEventListener('keydown',e=>{if(e.key=='Escape')close()})})();

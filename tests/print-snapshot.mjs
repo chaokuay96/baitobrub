@@ -30,7 +30,7 @@ for (const mode of ['N', 'E']) {
   for (const side of ['f', 'b']) {
     await page.evaluate((s) => pr([D[0], D[1]], s), side);
     await page.waitForTimeout(500);
-    out[mode + side] = await page.evaluate("document.getElementById('prframe').contentDocument.documentElement.outerHTML");
+    out[mode + side] = (await page.evaluate("document.getElementById('prframe').contentDocument.documentElement.outerHTML")).replace(/http:\/\/localhost:\d+\//g, 'http://HOST/');
     await page.evaluate("document.getElementById('prframe').remove()");
   }
 }
